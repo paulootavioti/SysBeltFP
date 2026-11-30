@@ -5,21 +5,31 @@ import { garantirAcessoUnidade } from "../../../shared/utils/escopoUnidade";
 export class MarcarPedidoEntregueService {
   async execute(id: number, unidadeId: number | null) {
     const prisma = prismaDaRequisicao();
-    const pedido = await prisma.pedido.findUnique({ where: { id } });
 
-    if (!pedido) {
+    // Validação inicial de acesso
+    const pedidoInicial = await prisma.pedido.findUnique({
+      where: { id },
+      select: { unidadeId: true, status: true },
+    });
+
+    if (!pedidoInicial) {
       throw new AppError("Pedido não encontrado.");
     }
 
-    garantirAcessoUnidade(unidadeId, pedido.unidadeId, "Pedido não encontrado.");
+    garantirAcessoUnidade(unidadeId, pedidoInicial.unidadeId, "Pedido não encontrado.");
 
-    if (pedido.status !== "AGUARDANDO_RETIRADA") {
-      throw new AppError("Só é possível marcar como entregue um pedido aguardando retirada.");
-    }
+    // Marcar entregue atomicamente dentro de transação
+    return prisma.$transaction(async (tx) => {
+      const pedido = await tx.pedido.findUnique({ where: { id } });
 
-    return prisma.pedido.update({
-      where: { id },
-      data: { status: "ENTREGUE", entregueEm: new Date() },
+      if (!pedido || pedido.status !== "AGUARDANDO_RETIRADA") {
+        throw new AppError("Só é possível marcar como entregue um pedido aguardando retirada.");
+      }
+
+      return tx.pedido.update({
+        where: { id },
+        data: { status: "ENTREGUE", entregueEm: new Date() },
+      });
     });
   }
 }
