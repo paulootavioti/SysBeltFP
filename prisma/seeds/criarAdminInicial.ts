@@ -15,7 +15,32 @@ import { PrismaClient } from "@prisma/client";
 
 const prisma = new PrismaClient();
 
+function validarConfiguracaoSegura(): void {
+  const isProduction = process.env.NODE_ENV === "production";
+  const senhaExplicita = process.env.ADMIN_SENHA;
+  const senhaUsada = senhaExplicita || "admin123";
+
+  // Em produção, rejeitar senha padrão sem configuração explícita
+  if (isProduction && !senhaExplicita) {
+    throw new Error(
+      "ERRO DE SEGURANÇA: Seed de admin não pode ser executado em produção sem ADMIN_SENHA configurada. " +
+        "Configure ADMIN_SENHA em variáveis de ambiente para autorizar a criação de administrador. " +
+        "Nunca use a senha padrão 'admin123' em produção."
+    );
+  }
+
+  // Avisar se usando credenciais padrão em desenvolvimento
+  if (!isProduction && senhaUsada === "admin123") {
+    console.warn(
+      "⚠️  AVISO: Usando credenciais administrativas padrão (admin123). " +
+        "Mude a senha após o primeiro login ou configure ADMIN_SENHA."
+    );
+  }
+}
+
 async function main() {
+  validarConfiguracaoSegura();
+
   const nome = process.env.ADMIN_NOME || "Administrador";
   const email = process.env.ADMIN_EMAIL || "admin@sysbelt.com";
   const senha = process.env.ADMIN_SENHA || "admin123";
