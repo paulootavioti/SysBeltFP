@@ -2,19 +2,44 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import { CancelarPedidoService } from "./CancelarPedidoService";
 import { AppError } from "../../../shared/errors/AppError";
 
-// Mock do prismaDaRequisicao
-vi.mock("../../../shared/database/prismaDaRequisicao", () => ({
+// Define mocks com tipagem segura
+const { prismaDaRequisicao, garantirAcessoUnidade } = vi.hoisted(() => ({
   prismaDaRequisicao: vi.fn(),
-}));
-
-vi.mock("../../../shared/utils/escopoUnidade", () => ({
   garantirAcessoUnidade: vi.fn(),
 }));
 
+vi.mock("../../../shared/database/prismaDaRequisicao", () => ({
+  prismaDaRequisicao,
+}));
+
+vi.mock("../../../shared/utils/escopoUnidade", () => ({
+  garantirAcessoUnidade,
+}));
+
+interface MockTxStructure {
+  pedido: {
+    findUnique: ReturnType<typeof vi.fn>;
+    update: ReturnType<typeof vi.fn>;
+  };
+  produtoVariante: {
+    update: ReturnType<typeof vi.fn>;
+  };
+  movimentacaoEstoque: {
+    create: ReturnType<typeof vi.fn>;
+  };
+}
+
+interface MockPrismaStructure {
+  pedido: {
+    findUnique: ReturnType<typeof vi.fn>;
+  };
+  $transaction: ReturnType<typeof vi.fn>;
+}
+
 describe("CancelarPedidoService - Testes de Concorrência", () => {
   let service: CancelarPedidoService;
-  let mockTx: any;
-  let mockPrisma: any;
+  let mockTx: MockTxStructure;
+  let mockPrisma: MockPrismaStructure;
 
   beforeEach(() => {
     service = new CancelarPedidoService();
@@ -43,7 +68,6 @@ describe("CancelarPedidoService - Testes de Concorrência", () => {
       }),
     };
 
-    const { prismaDaRequisicao } = require("../../../shared/database/prismaDaRequisicao");
     prismaDaRequisicao.mockReturnValue(mockPrisma);
   });
 
@@ -163,8 +187,6 @@ describe("CancelarPedidoService - Testes de Concorrência", () => {
   });
 
   it("deve validar permissão de acesso antes de processar", async () => {
-    const { garantirAcessoUnidade } = require("../../../shared/utils/escopoUnidade");
-
     const pedidoId = 1;
     const unidadeId = 100;
     const unidadePedido = 200; // Unidade diferente
